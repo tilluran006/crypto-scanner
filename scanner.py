@@ -111,7 +111,8 @@ def fmt_px(x):
 
 
 def nyo_signal(sym, now_ist, wstart):
-    """4H New-York-open breakout + weekly VWAP filter, same rules as the backtest. Weekdays (New York) only.
+    """4H New-York-open breakout + weekly VWAP filter, same rules as the backtest. Weekend sessions are included
+    but tagged (weekend=True): the backtest lost on them (-0.15R/trade), so the user takes them lighter.
     Opening range = 15m candles 09:30-13:30 NY. The first 4H block (closing 17:30, 21:30, 01:30, 05:30 NY) that
     CLOSES outside the range is the signal; it is kept only if that close is on the trade's side of the weekly VWAP
     (anchored Monday 00:00 UTC, typical price x base volume). Returns the newest signal closed since wstart."""
@@ -126,7 +127,7 @@ def nyo_signal(sym, now_ist, wstart):
     now_ny = now_ist.astimezone(NY)
     for back in range(0, 4):
         d = (now_ny - dt.timedelta(days=back)).date()
-        if d.weekday() >= 5: continue
+        weekend = d.weekday() >= 5                            # Sat/Sun New York session: shown, tagged, take lighter
         op = dt.datetime(d.year, d.month, d.day, 9, 30, tzinfo=NY).astimezone(dt.timezone.utc)
         op_ms = int(op.timestamp() * 1000)
         a = pos.get(op_ms)
@@ -157,7 +158,7 @@ def nyo_signal(sym, now_ist, wstart):
             return dict(sym=sym, side="LONG" if side > 0 else "SHORT", when=when, hi=hi, lo=lo, sl=sl, vwap=vwap,
                         signal_close=c, last=last, risk=risk, target=last + side * 2 * abs(last - sl),
                         size=RISK_PCT / risk * 100 if risk else 0, sl_hit=sl_hit or (last - sl) * side <= 0,
-                        tp_hit=tp_hit, tested=sym in NYO_TESTED)
+                        tp_hit=tp_hit, tested=sym in NYO_TESTED, weekend=weekend)
         # no signal (or none new) in this session -> look at the previous one only if still inside its window
     return None
 
@@ -246,6 +247,7 @@ def render(r):
         tags = []
         if x["sl_hit"]: tags.append("⚠️ SL already hit — skip")
         elif x["tp_hit"]: tags.append("⚠️ 2R target already hit — missed, skip")
+        if x["weekend"]: tags.append("🟡 weekend session — backtest lost (−0.15R/trade), go lighter")
         return (f"{icon} <b>{e(x['sym'])}</b> {x['side']} closed {x['when'].strftime('%d %b %H:%M')} | "
                 f"NY range {fmt_px(x['lo'])} – {fmt_px(x['hi'])} | weekly VWAP {fmt_px(x['vwap'])} | "
                 f"entry ≈ now {fmt_px(x['last'])} | SL {fmt_px(x['sl'])} (−{x['risk']:.1f}%) | "
@@ -262,7 +264,8 @@ def render(r):
     L.append(f"<i>Plan: enter at market now (overnight signals: at your morning check, ~08:30 IST); SL = other side "
              f"of the NY opening range; target 2R from your entry; close after 10 days if neither hits. "
              f"Max {NYO_MAX_OPEN} open: if more signals than free slots, take them in the order listed "
-             f"(earliest, then most traded) — that is how the backtest picked. Weekdays only. "
+             f"(earliest, then most traded) — that is how the backtest picked. Weekend-session signals are shown and "
+             f"tagged 🟡: the backtest lost on them, so use a smaller size. "
              f"Not tested together with the shorts above — "
              f"keep total risk in mind.</i>")
     L += [nyo_line(x) for x in tested] or ["  none"]
