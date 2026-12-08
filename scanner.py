@@ -271,8 +271,7 @@ def render(r):
     L += [nyo_line(x) for x in tested] or ["  none"]
     L.append("")
     L.append(f"<b>🗽 Same setup — rest of the top 200</b> — <i>{e(EVID_NYO_REST)}</i>")
-    L += [nyo_line(x) for x in rest[:12]] or ["  none"]
-    if len(rest) > 12: L.append(f"  … +{len(rest) - 12} more")
+    L += [nyo_line(x) for x in rest] or ["  none"]   # show all (user's choice, 8 Dec 2026)
     L.append("")
     L.append("<i>Rule-based candidates, not advice. Spot data; funding and squeezes not modelled. "
              f"Risk a fixed {RISK_PCT:.0f}% per trade.</i>")
